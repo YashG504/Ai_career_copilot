@@ -10,24 +10,7 @@ export const updateProfileSchema = z.object({
     linkedin: z.string().url().optional().or(z.literal('')),
     website: z.string().url().optional().or(z.literal('')),
     skills: z.array(z.string()).optional(),
-    experience: z.array(
-      z.object({
-        title: z.string(),
-        company: z.string(),
-        startDate: z.string().optional(),
-        endDate: z.string().optional(),
-        current: z.boolean().optional(),
-        description: z.string().optional(),
-      })
-    ).optional(),
-    education: z.array(
-      z.object({
-        school: z.string(),
-        degree: z.string(),
-        fieldOfStudy: z.string(),
-        startDate: z.string().optional(),
-        endDate: z.string().optional(),
-      })
-    ).optional(),
+    experience: z.array(z.any()).optional(),
+    education: z.array(z.any()).optional(),
   }),
 });

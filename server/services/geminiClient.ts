@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI, GenerativeModel } from '@google/generative-ai';
+import { GoogleGenerativeAI, GenerativeModel, ResponseSchema } from '@google/generative-ai';
 
 /**
  * Singleton Gemini AI client.
@@ -53,12 +53,12 @@ export function parseGeminiJSON<T = any>(responseText: string): T {
 
 /**
  * Calls the Gemini model with retry logic (exponential backoff).
- * Returns the raw response text.
  * Throws on failure after all retries are exhausted.
  */
 export async function callGemini(
   prompt: string | any[],
-  maxRetries: number = 2
+  maxRetries: number = 2,
+  schema?: ResponseSchema
 ): Promise<string> {
   const model = getGeminiModel();
   if (!model) {
@@ -69,7 +69,9 @@ export async function callGemini(
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const result = await model.generateContent(prompt);
+      const config = schema ? { responseMimeType: 'application/json', responseSchema: schema } : undefined;
+      const request = Array.isArray(prompt) ? prompt : [prompt];
+      const result = await model.generateContent({ contents: [{ role: 'user', parts: request.map(p => typeof p === 'string' ? { text: p } : p) }], generationConfig: config });
       return result.response.text();
     } catch (error: any) {
       lastError = error;

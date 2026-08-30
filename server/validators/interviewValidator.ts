@@ -4,7 +4,7 @@ export const startInterviewSchema = z.object({
   body: z.object({
     domain: z.string().min(2, 'Domain is required'),
     type: z.enum(['technical', 'hr', 'coding']),
-    difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
+    difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
     totalQuestions: z.number().min(1).max(20).optional(),
   }),
 });

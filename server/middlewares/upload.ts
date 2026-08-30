@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { v2 as cloudinary } from 'cloudinary';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { AppError } from '../utils/AppError';
 
 // Configure Cloudinary (requires CLOUDINARY_URL in .env)
 cloudinary.config({
@@ -46,7 +47,7 @@ const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterC
   if (allowedTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only PDF and DOCX files are allowed'));
+    cb(new AppError('Only PDF and DOCX files are allowed', 400));
   }
 };
 

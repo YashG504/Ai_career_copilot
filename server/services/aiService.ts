@@ -1,5 +1,15 @@
 import { IResumeAnalysis } from '../models/Resume';
 import { callGemini, parseGeminiJSON, isDev, getGeminiModel } from './geminiClient';
+import {
+  GeminiStructuredResumeSchema,
+  GeminiJdAnalysisSchema,
+  GeminiResumeJdMatchSchema,
+  GeminiCvImprovementSchema,
+  structuredResumeZodSchema,
+  jdAnalysisZodSchema,
+  resumeJdMatchZodSchema,
+  cvImprovementZodSchema
+} from '../schemas/aiSchemas';
 
 // ─── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -678,5 +688,70 @@ Return ONLY the raw text of the cover letter. No JSON, no markdown, no code fenc
     },
     () => `Dear Hiring Manager,\n\nI am thrilled to apply for the ${jobTitle} position at ${companyName}. Based on my background in software engineering, I believe I am a strong fit for this role.\n\nThank you for your time.\n\nSincerely,\nA Candidate`,
     'cover letter generation'
+  );
+}
+
+// ─── Phase 3: Career Intelligence Engine ──────────────────────────────────────
+
+export async function extractResumeStructureAI(resumeText: string) {
+  const prompt = `Extract the structured information from the following resume text.\n\nRESUME TEXT:\n${resumeText}`;
+  return withAIFallback(
+    async () => {
+      const responseText = await callGemini(prompt, 2, GeminiStructuredResumeSchema);
+      const parsed = parseGeminiJSON(responseText);
+      return structuredResumeZodSchema.parse(parsed);
+    },
+    () => ({ summary: 'Mock Summary', experience: [], education: [], skills: [], projects: [], certifications: [] }),
+    'resume structure extraction'
+  );
+}
+
+export async function analyzeJobDescriptionAI(jdText: string) {
+  const prompt = `Extract the requirements, skills, and key information from this job description.\n\nJOB DESCRIPTION:\n${jdText}`;
+  return withAIFallback(
+    async () => {
+      const responseText = await callGemini(prompt, 2, GeminiJdAnalysisSchema);
+      const parsed = parseGeminiJSON(responseText);
+      return jdAnalysisZodSchema.parse(parsed);
+    },
+    () => ({ roleTitle: 'Mock Role', requiredSkills: [], preferredSkills: [], technologies: [], responsibilities: [], educationRequirements: '', experienceRequirements: '', keywords: [] }),
+    'JD analysis'
+  );
+}
+
+export async function matchResumeWithJDAI(resumeData: any, jdData: any) {
+  const prompt = `Compare the structured resume against the job description analysis. Provide an optimization score and detailed match analysis.\n\nRESUME DATA:\n${JSON.stringify(resumeData)}\n\nJOB DESCRIPTION DATA:\n${JSON.stringify(jdData)}`;
+  return withAIFallback(
+    async () => {
+      const responseText = await callGemini(prompt, 2, GeminiResumeJdMatchSchema);
+      const parsed = parseGeminiJSON(responseText);
+      return resumeJdMatchZodSchema.parse(parsed);
+    },
+    () => ({ optimizationScore: 50, matchedSkills: [], partiallyMatchedSkills: [], missingSkills: [], relevantExperience: [], keywordCoverage: 50, educationMatch: 'Match', recommendations: [] }),
+    'Resume/JD Matching'
+  );
+}
+
+export async function improveCVForJDAI(resumeData: any, jdData: any) {
+  const prompt = `You are an expert career advisor. Improve the provided resume to better match the job description.
+CRITICAL RULES:
+1. Do NOT fabricate experience, years, skills, companies, projects, education, certifications, or metrics.
+2. Only improve wording based on facts in the original resume.
+3. If the JD requires something absent from the resume, it is missing. Do not invent it.
+
+RESUME DATA:
+${JSON.stringify(resumeData)}
+
+JOB DESCRIPTION DATA:
+${JSON.stringify(jdData)}`;
+  
+  return withAIFallback(
+    async () => {
+      const responseText = await callGemini(prompt, 2, GeminiCvImprovementSchema);
+      const parsed = parseGeminiJSON(responseText);
+      return cvImprovementZodSchema.parse(parsed);
+    },
+    () => ({ updatedSummary: 'Mock summary', summaryReason: 'Mock reason', experienceChanges: [], suggestedSkills: [], warnings: [] }),
+    'CV Improvement'
   );
 }

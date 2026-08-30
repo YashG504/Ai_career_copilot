@@ -15,6 +15,27 @@ export interface IResumeAnalysis {
   experienceLevel: string;
   analyzedAt: Date;
 }
+export interface IResumeStructuredData {
+  summary: string;
+  experience: Array<{
+    title: string;
+    company: string;
+    duration: string;
+    responsibilities: string[];
+  }>;
+  education: Array<{
+    degree: string;
+    institution: string;
+    duration: string;
+  }>;
+  skills: string[];
+  projects: Array<{
+    name: string;
+    description: string;
+    technologies: string[];
+  }>;
+  certifications: string[];
+}
 
 export interface IResume extends Document {
   user: mongoose.Types.ObjectId;
@@ -27,6 +48,7 @@ export interface IResume extends Document {
   label: string;
   filePath?: string;
   analysis?: IResumeAnalysis;
+  structuredData?: IResumeStructuredData;
   isAnalyzed: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -68,6 +90,7 @@ const resumeSchema = new Schema<IResume>(
     label: { type: String, default: '' },
     filePath: { type: String },
     analysis: { type: resumeAnalysisSchema },
+    structuredData: { type: Schema.Types.Mixed },
     isAnalyzed: { type: Boolean, default: false },
   },
   {

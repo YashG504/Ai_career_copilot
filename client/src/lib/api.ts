@@ -4,22 +4,15 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor to attach JWT token
+// Request interceptor to attach JWT token (Removed, handled by HttpOnly cookie)
 api.interceptors.request.use(
-  (config) => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
+  (config) => config,
   (error) => Promise.reject(error)
 );
 
@@ -44,6 +37,7 @@ export const authAPI = {
     api.post('/auth/register', data),
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data),
+  logout: () => api.post('/auth/logout'),
   getMe: () => api.get('/auth/me'),
 };
 
@@ -64,6 +58,8 @@ export const resumeAPI = {
   getOne: (id: string) => api.get(`/resume/${id}`),
   delete: (id: string) => api.delete(`/resume/${id}`),
   analyze: (id: string) => api.post(`/resume/${id}/analyze`),
+  improveForJd: (data: { resumeId: string; jobDescription: string }) => 
+    api.post('/resume/improve-for-jd', data),
   compare: (resumeId1: string, resumeId2: string) =>
     api.post('/resume/compare', { resumeId1, resumeId2 }),
 };
@@ -151,6 +147,26 @@ export const notificationsAPI = {
 export const adminAPI = {
   getStats: () => api.get('/admin/stats'),
   getUsers: () => api.get('/admin/users'),
+};
+
+// AI Jobs API (async — returns jobId, poll for status)
+export const aiJobAPI = {
+  analyzeResume: (resumeId: string) =>
+    api.post('/ai/analyze-resume', { resumeId }),
+  jobMatch: (data: { jobDescription: string; jobTitle?: string; company?: string; resumeId?: string }) =>
+    api.post('/ai/job-match', data),
+  skillGap: (data: { jobDescription: string; jobTitle?: string; resumeId?: string }) =>
+    api.post('/ai/skill-gap', data),
+  portfolio: (githubUsername: string) =>
+    api.post('/ai/portfolio', { githubUsername }),
+  coverLetter: (data: { resumeId: string; jobDescription: string; companyName: string; jobTitle: string }) =>
+    api.post('/ai/cover-letter', data),
+  learningPath: (data: { goal: string; currentLevel?: string; durationDays?: number }) =>
+    api.post('/ai/learning-path', data),
+  getJobStatus: (jobId: string) =>
+    api.get(`/ai/jobs/${jobId}`),
+  getAllJobs: () =>
+    api.get('/ai/jobs'),
 };
 
 export default api;

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
+import { AppError } from '../utils/AppError';
 
 export const validate = (schema: ZodSchema<any>) => {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -12,11 +13,13 @@ export const validate = (schema: ZodSchema<any>) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const messages = (error as any).errors.map((err: any) => `${err.path.join('.')}: ${err.message}`);
-        res.status(400).json({ success: false, message: messages.join(', ') });
-        return;
+        const issues = error.issues ?? [];
+        const messages = issues.map((issue) =>
+          `${issue.path.map(String).join('.')}: ${issue.message}`
+        );
+        return next(new AppError(messages.join(', '), 400));
       }
-      res.status(400).json({ success: false, message: 'Validation failed' });
+      return next(new AppError('Validation failed', 400));
     }
   };
 };

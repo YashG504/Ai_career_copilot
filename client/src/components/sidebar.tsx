@@ -9,6 +9,7 @@ import { LayoutDashboard, FileText, Target, Mic, Brain, BookOpen, Kanban, LineCh
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
   { href: '/dashboard/resume', label: 'Resume Center', icon: <FileText className="w-5 h-5" /> },
+  { href: '/dashboard/cv-improver', label: 'CV Improver', icon: <FileText className="w-5 h-5" /> },
   { href: '/dashboard/jobs', label: 'Job Matcher', icon: <Target className="w-5 h-5" /> },
   { href: '/dashboard/interview', label: 'Interview Center', icon: <Mic className="w-5 h-5" /> },
   { href: '/dashboard/skills', label: 'Skill Gap', icon: <Brain className="w-5 h-5" /> },

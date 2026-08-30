@@ -13,8 +13,11 @@ import { uploadResume } from '../middlewares/upload';
 import { validate } from '../middlewares/validate';
 import { compareResumesSchema } from '../validators/resumeValidator';
 
+import { submitCvImprovement } from '../controllers/aiJobController';
+
 const router = Router();
 
+router.post('/improve-for-jd', protect, submitCvImprovement);
 router.post('/upload', protect, uploadResume.single('resume'), uploadResumeFile);
 router.get('/', protect, getResumes);
 router.get('/:id', protect, getResume);

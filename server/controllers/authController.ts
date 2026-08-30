@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
+import { AppError } from '../utils/AppError';
 
 // Generate JWT token
 const generateToken = (id: string): string => {
@@ -13,109 +14,111 @@ const generateToken = (id: string): string => {
 // @route   POST /api/auth/register
 // @access  Public
 export const register = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { name, email, password } = req.body;
+  const { name, email, password } = req.body;
 
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      res.status(400).json({ success: false, message: 'User already exists with this email' });
-      return;
-    }
-
-    // Create user
-    const user = await User.create({ name, email, password });
-
-    // Generate token
-    const token = generateToken(user._id.toString());
-
-    res.status(201).json({
-      success: true,
-      data: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar,
-        token,
-      },
-    });
-  } catch (error: any) {
-    if (error.code === 11000) {
-      res.status(400).json({ success: false, message: 'Email already in use' });
-      return;
-    }
-    if (error.name === 'ValidationError') {
-      const messages = Object.values(error.errors).map((e: any) => e.message);
-      res.status(400).json({ success: false, message: messages.join(', ') });
-      return;
-    }
-    console.error('Registration Error:', error);
-    res.status(500).json({ success: false, message: error.message || 'Server error', error: String(error) });
+  // Check if user already exists
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    throw new AppError('User already exists with this email', 400);
   }
+
+  // Create user
+  const user = await User.create({ name, email, password });
+
+  // Generate token
+  const token = generateToken(user._id.toString());
+
+  // Set cookie
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      avatar: user.avatar,
+    },
+  });
 };
 
 // @desc    Login user
 // @route   POST /api/auth/login
 // @access  Public
 export const login = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email, password } = req.body;
+  const { email, password } = req.body;
 
-    if (!email || !password) {
-      res.status(400).json({ success: false, message: 'Please provide email and password' });
-      return;
-    }
-
-    // Find user and include password field
-    const user = await User.findOne({ email }).select('+password');
-    if (!user) {
-      res.status(401).json({ success: false, message: 'Invalid credentials' });
-      return;
-    }
-
-    // Check password
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      res.status(401).json({ success: false, message: 'Invalid credentials' });
-      return;
-    }
-
-    // Generate token
-    const token = generateToken(user._id.toString());
-
-    res.status(200).json({
-      success: true,
-      data: {
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        avatar: user.avatar,
-        token,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error' });
+  if (!email || !password) {
+    throw new AppError('Please provide email and password', 400);
   }
+
+  // Find user and include password field
+  const user = await User.findOne({ email }).select('+password');
+  if (!user) {
+    throw new AppError('Invalid credentials', 401);
+  }
+
+  // Check password
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    throw new AppError('Invalid credentials', 401);
+  }
+
+  // Generate token
+  const token = generateToken(user._id.toString());
+
+  // Set cookie
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+  });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      avatar: user.avatar,
+    },
+  });
 };
 
 // @desc    Get current user
 // @route   GET /api/auth/me
 // @access  Private
 export const getMe = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const user = await User.findById(req.user?._id);
-    if (!user) {
-      res.status(404).json({ success: false, message: 'User not found' });
-      return;
-    }
-
-    res.status(200).json({
-      success: true,
-      data: user,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error' });
+  const user = await User.findById(req.user?._id);
+  if (!user) {
+    throw new AppError('User not found', 404);
   }
+
+  res.status(200).json({
+    success: true,
+    data: user,
+  });
+};
+
+// @desc    Logout user
+// @route   POST /api/auth/logout
+// @access  Private
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  res.cookie('token', 'none', {
+    expires: new Date(Date.now() + 10 * 1000),
+    httpOnly: true,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'User logged out successfully',
+  });
 };

@@ -9,7 +9,6 @@ interface User {
   email: string;
   role: string;
   avatar?: string;
-  token: string;
 }
 
 interface AuthContextType {
@@ -17,7 +16,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,41 +25,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Check for stored user on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const storedToken = localStorage.getItem('token');
-    if (storedUser && storedToken) {
+    const fetchUser = async () => {
       try {
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem('user');
-        localStorage.removeItem('token');
+        const response = await authAPI.getMe();
+        if (response.data.success) {
+          setUser(response.data.data);
+        }
+      } catch (error) {
+        setUser(null);
+      } finally {
+        setLoading(false);
       }
-    }
-    setLoading(false);
+    };
+
+    fetchUser();
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const response = await authAPI.login({ email, password });
-    const userData = response.data.data;
-    setUser(userData);
-    localStorage.setItem('token', userData.token);
-    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(response.data.data);
   }, []);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     const response = await authAPI.register({ name, email, password });
-    const userData = response.data.data;
-    setUser(userData);
-    localStorage.setItem('token', userData.token);
-    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(response.data.data);
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const logout = useCallback(async () => {
+    try {
+      await authAPI.logout();
+    } catch (error) {
+      console.error('Logout failed:', error);
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   return (

@@ -22,6 +22,8 @@ import portfolioRoutes from './routes/portfolioRoutes';
 import coverLetterRoutes from './routes/coverLetterRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import adminRoutes from './routes/adminRoutes';
+import aiRoutes from './routes/aiRoutes';
+import { initSSE } from './services/sseService';
 
 dotenv.config();
 
@@ -40,7 +42,7 @@ app.use(cors({
 }));
 
 // Body parsers
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 
 // ─── Rate Limiting ──────────────────────────────────────────────────────────────
@@ -106,6 +108,9 @@ app.use('/api/analytics', generalLimiter, analyticsRoutes);
 app.use('/api/notifications', generalLimiter, notificationRoutes);
 app.use('/api/admin', generalLimiter, adminRoutes);
 
+// Async AI job routes (new — Phase 2)
+app.use('/api/ai', aiLimiter, aiRoutes);
+
 // Serve uploaded files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -161,6 +166,7 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
 
 const server = app.listen(PORT, () => {
   console.log(`🚀 Server is running on port ${PORT}`);
+  initSSE();
 });
 
 // Graceful shutdown: close HTTP server and DB connection on termination

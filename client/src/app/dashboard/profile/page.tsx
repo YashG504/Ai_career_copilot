@@ -54,6 +54,8 @@ export default function ProfilePage() {
   });
 
   const [skills, setSkills] = useState<string[]>([]);
+  const [experience, setExperience] = useState<ProfileData['experience']>([]);
+  const [education, setEducation] = useState<ProfileData['education']>([]);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -68,6 +70,8 @@ export default function ProfilePage() {
           bio: data.bio || '',
         });
         setSkills(data.skills || []);
+        setExperience(data.experience || []);
+        setEducation(data.education || []);
       } catch (err) {
         // Use local user data as fallback
         setFormData({
@@ -76,6 +80,9 @@ export default function ProfilePage() {
           location: '',
           bio: '',
         });
+        setSkills([]);
+        setExperience([]);
+        setEducation([]);
       }
     };
     fetchProfile();
@@ -86,7 +93,7 @@ export default function ProfilePage() {
     setError('');
     setSuccess('');
     try {
-      await profileAPI.updateProfile({ ...formData, skills });
+      await profileAPI.updateProfile({ ...formData, skills, experience, education });
       setSuccess('Profile updated successfully!');
       setEditing(false);
       setTimeout(() => setSuccess(''), 3000);
@@ -279,19 +286,35 @@ export default function ProfilePage() {
             <CardTitle className="text-lg">Experience</CardTitle>
           </CardHeader>
           <CardContent>
-            {profile?.experience && profile.experience.length > 0 ? (
+            {experience.length > 0 ? (
               <div className="space-y-4">
-                {profile.experience.map((exp, i) => (
-                  <div key={i} className="flex gap-4 p-4 rounded-xl bg-muted/30 border border-border/30">
-                    <div className="h-10 w-10 rounded-lg bg-muted text-primary flex items-center justify-center">
+                {experience.map((exp, i) => (
+                  <div key={i} className="flex gap-4 p-4 rounded-xl bg-muted/30 border border-border/30 relative">
+                    {editing && (
+                      <button onClick={() => setExperience(experience.filter((_, idx) => idx !== i))} className="absolute top-2 right-2 text-destructive hover:bg-destructive/10 p-1 rounded">×</button>
+                    )}
+                    <div className="h-10 w-10 rounded-lg bg-muted text-primary flex items-center justify-center shrink-0">
                       <Briefcase className="w-5 h-5" />
                     </div>
-                    <div>
-                      <p className="font-medium">{exp.title}</p>
-                      <p className="text-sm text-muted-foreground">{exp.company}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {exp.startDate} — {exp.current ? 'Present' : exp.endDate}
-                      </p>
+                    <div className="w-full space-y-2">
+                      {editing ? (
+                        <>
+                          <Input value={exp.title} onChange={e => { const newExp = [...experience]; newExp[i].title = e.target.value; setExperience(newExp); }} placeholder="Job Title" className="h-8" />
+                          <Input value={exp.company} onChange={e => { const newExp = [...experience]; newExp[i].company = e.target.value; setExperience(newExp); }} placeholder="Company" className="h-8" />
+                          <div className="flex gap-2">
+                            <Input value={exp.startDate} onChange={e => { const newExp = [...experience]; newExp[i].startDate = e.target.value; setExperience(newExp); }} placeholder="Start Date (e.g. 2020)" className="h-8" />
+                            <Input value={exp.endDate || ''} onChange={e => { const newExp = [...experience]; newExp[i].endDate = e.target.value; setExperience(newExp); }} placeholder="End Date or Present" className="h-8" />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium">{exp.title}</p>
+                          <p className="text-sm text-muted-foreground">{exp.company}</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {exp.startDate} — {exp.current ? 'Present' : exp.endDate}
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -301,6 +324,16 @@ export default function ProfilePage() {
                 <Briefcase className="w-10 h-10 text-muted-foreground mb-3" />
                 <p className="text-sm text-muted-foreground">No experience added yet.</p>
               </div>
+            )}
+            
+            {editing && (
+              <Button 
+                variant="outline" 
+                onClick={() => setExperience([...experience, { title: '', company: '', startDate: '', current: false }])} 
+                className="w-full mt-4"
+              >
+                + Add Experience
+              </Button>
             )}
           </CardContent>
         </Card>
@@ -317,19 +350,38 @@ export default function ProfilePage() {
             <CardTitle className="text-lg">Education</CardTitle>
           </CardHeader>
           <CardContent>
-            {profile?.education && profile.education.length > 0 ? (
+            {education.length > 0 ? (
               <div className="space-y-4">
-                {profile.education.map((edu, i) => (
-                  <div key={i} className="flex gap-4 p-4 rounded-xl bg-muted/30 border border-border/30">
-                    <div className="h-10 w-10 rounded-lg bg-muted text-primary flex items-center justify-center">
+                {education.map((edu, i) => (
+                  <div key={i} className="flex gap-4 p-4 rounded-xl bg-muted/30 border border-border/30 relative">
+                    {editing && (
+                      <button onClick={() => setEducation(education.filter((_, idx) => idx !== i))} className="absolute top-2 right-2 text-destructive hover:bg-destructive/10 p-1 rounded">×</button>
+                    )}
+                    <div className="h-10 w-10 rounded-lg bg-muted text-primary flex items-center justify-center shrink-0">
                       <GraduationCap className="w-5 h-5" />
                     </div>
-                    <div>
-                      <p className="font-medium">{edu.degree}</p>
-                      <p className="text-sm text-muted-foreground">{edu.institution}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {edu.startDate} — {edu.current ? 'Present' : edu.endDate}
-                      </p>
+                    <div className="w-full space-y-2">
+                      {editing ? (
+                        <>
+                          <Input value={edu.degree} onChange={e => { const newEdu = [...education]; newEdu[i].degree = e.target.value; setEducation(newEdu); }} placeholder="Degree (e.g. B.Tech)" className="h-8" />
+                          <div className="flex gap-2">
+                            <Input value={edu.institution} onChange={e => { const newEdu = [...education]; newEdu[i].institution = e.target.value; setEducation(newEdu); }} placeholder="University/School" className="h-8" />
+                            <Input value={edu.fieldOfStudy || ''} onChange={e => { const newEdu = [...education]; newEdu[i].fieldOfStudy = e.target.value; setEducation(newEdu); }} placeholder="Field of Study" className="h-8" />
+                          </div>
+                          <div className="flex gap-2">
+                            <Input value={edu.startDate} onChange={e => { const newEdu = [...education]; newEdu[i].startDate = e.target.value; setEducation(newEdu); }} placeholder="Start Date" className="h-8" />
+                            <Input value={edu.endDate || ''} onChange={e => { const newEdu = [...education]; newEdu[i].endDate = e.target.value; setEducation(newEdu); }} placeholder="End Date" className="h-8" />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-medium">{edu.degree} {edu.fieldOfStudy ? `in ${edu.fieldOfStudy}` : ''}</p>
+                          <p className="text-sm text-muted-foreground">{edu.institution}</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {edu.startDate} — {edu.current ? 'Present' : edu.endDate}
+                          </p>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -339,6 +391,16 @@ export default function ProfilePage() {
                 <GraduationCap className="w-10 h-10 text-muted-foreground mb-3" />
                 <p className="text-sm text-muted-foreground">No education added yet.</p>
               </div>
+            )}
+            
+            {editing && (
+              <Button 
+                variant="outline" 
+                onClick={() => setEducation([...education, { degree: '', institution: '', fieldOfStudy: '', startDate: '', current: false }])} 
+                className="w-full mt-4"
+              >
+                + Add Education
+              </Button>
             )}
           </CardContent>
         </Card>
