@@ -1,70 +1,74 @@
 <div align="center">
   <img src="https://img.shields.io/badge/Status-Production%20Ready-success?style=for-the-badge" alt="Status" />
-  <h1> AI Career Copilot</h1>
-  <p><strong>An advanced, end-to-end career acceleration platform powered by Generative AI.</strong></p>
+  <h1>Career Copilot</h1>
+  <p><strong>An advanced, end-to-end career acceleration and tracking platform.</strong></p>
   
   <p>
     <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js" />
     <img src="https://img.shields.io/badge/TypeScript-007ACC?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" />
     <img src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white" alt="MongoDB" />
-    <img src="https://img.shields.io/badge/Google_Gemini-8E75B2?style=flat-square&logo=google&logoColor=white" alt="Gemini AI" />
+    <img src="https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis" />
     <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white" alt="Tailwind" />
   </p>
 </div>
 
 ---
 
-##  Overview
+## Overview
 
-**AI Career Copilot** is a full-stack platform designed to automate and optimize the job search process. By leveraging the power of Google's Gemini 2.5 Flash LLM, the platform acts as a personal career advisor—parsing resumes, generating personalized learning paths, simulating technical interviews, and finding skill gaps for targeted job roles.
+Career Copilot is a full-stack platform engineered to streamline and optimize the modern job search workflow. The application acts as a comprehensive career management system, featuring automated resume parsing, interactive technical interview simulations, robust application tracking, and dynamic learning path generation.
 
-This project was built with a strong emphasis on **performance, security, and scalable system architecture.**
+The project is architected with a strict emphasis on performance, type safety, and scalable backend infrastructure.
 
-##  Core Features
+## Core Features
 
-- 📄 **Smart Resume Analysis:** Upload PDFs/DOCXs. The AI uses **Prompt Chaining** to accurately extract facts and score your resume against ATS criteria.
-- 🎯 **Job Match Analyzer:** Compare your resume against specific job descriptions to uncover missing keywords.
-- 🎤 **Interactive Mock Interviews:** Simulates technical or HR interviews based on your domain, grading your answers in real-time.
-- 🗺️ **AI Learning Path Generator:** Automatically generates a day-by-day customized learning curriculum to bridge your skill gaps.
-- ✉️ **Automated Cover Letters:** Generates highly tailored cover letters matching your resume to the job description perfectly.
-- 📊 **Performance Dashboard:** View your ATS scores, interview progress, and AI usage metrics through a beautiful, animated UI.
-
----
-
-##  Technical Architecture (The "Under the Hood")
-
-This isn't just an API wrapper; it's engineered to scale in a production environment:
-
-* **Stateless Cloud Architecture:** Local disk storage is completely bypassed. Resumes are streamed directly to **Cloudinary**, making the application 100% serverless-deployment ready.
-* **Database Optimization:** Dashboard analytics aggregate data using concurrent `Promise.all` fetching and MongoDB **Compound Indexes**, dropping query times by over 80%.
-* **In-Memory LRU Caching:** Expensive dashboard analytics are cached via `node-cache` (5-minute TTL) to drastically reduce database load during traffic spikes.
-* **Advanced AI Pipelines:** Avoids LLM hallucinations by utilizing the Singleton connection pattern, Exponential Backoff retry logic, and multi-step Prompt Chaining.
-* **Zero-Trust Security:** API routes are secured with `helmet` HTTP headers, layered `express-rate-limit` brute-force protection, and strict `Zod` request validation to prevent mass-assignment injection attacks.
+- **Automated Resume Optimization:** Upload PDF or DOCX files for automated parsing and ATS criteria evaluation. Includes a built-in CV Improver to generate targeted resume revisions against specific job descriptions.
+- **Interactive Interview Center:** Dynamic technical and behavioral interview simulation environments with real-time answer grading and feedback generation.
+- **Application Tracking System (Kanban):** Integrated CRM board for managing job applications, complete with drag-and-drop state transitions.
+- **Dynamic Learning Curriculums:** Generates customized, day-by-day technical learning paths to bridge identified skill gaps.
+- **Algorithmic Job Matching:** Compares resume data points against targeted job descriptions to calculate alignment scores and uncover missing keywords.
+- **Automated Document Generation:** Generates tailored cover letters mapped directly to target job requirements.
 
 ---
 
-## Tech Stack
+## System Architecture
+
+The application implements a robust, production-grade architecture designed for high availability and concurrent processing:
+
+- **Asynchronous Task Processing:** Heavy computational tasks (such as document parsing and generation) are offloaded to **BullMQ** workers backed by **Redis**, ensuring the main Node.js event loop remains unblocked.
+- **Real-Time Client Synchronization:** Utilizes **Server-Sent Events (SSE)** to push asynchronous worker completion statuses to the frontend in real-time, eliminating HTTP polling overhead.
+- **Advanced State Management:** The frontend leverages **TanStack Query (React Query)** for predictable server-state management, intelligent request deduplication, and optimistic UI updates.
+- **Stateless Cloud Storage:** Local disk dependencies are bypassed entirely. Binary files are streamed directly to **Cloudinary**, adhering to serverless deployment best practices.
+- **Database Optimization:** Implements concurrent data fetching and MongoDB Compound Indexes to ensure sub-millisecond query execution on analytical endpoints.
+- **Zero-Trust Security:** API routes are fortified with Helmet HTTP headers, layer-7 brute-force protection, and strict Zod request schema validation to prevent injection and mass-assignment vulnerabilities.
+
+---
+
+## Technology Stack
 
 ### Frontend
-- **Next.js (App Router)** for Server-Side Rendering (SSR) & Routing
-- **React 18**
-- **Tailwind CSS** + **Shadcn/UI** for a premium, accessible component library
-- **Framer Motion** for fluid micro-animations
+- **Framework:** Next.js (App Router)
+- **Library:** React 18
+- **State Management:** TanStack Query
+- **Styling:** Tailwind CSS, Shadcn/UI
+- **Animation:** Framer Motion
 
 ### Backend
-- **Node.js** + **Express.js** (REST API)
-- **MongoDB** + **Mongoose** (Data Modeling & Indexing)
-- **Zod** (Schema Validation)
-- **Cloudinary** (Cloud Object Storage)
-- **Google Generative AI** (Gemini 2.5 Flash SDK)
+- **Runtime:** Node.js
+- **Framework:** Express.js (REST API)
+- **Database:** MongoDB, Mongoose
+- **Message Broker:** Redis, BullMQ
+- **Validation:** Zod
+- **Storage:** Cloudinary
+- **Integrations:** Google Generative AI SDK
 
 ---
 
-##  Getting Started
+## Getting Started
 
 ### Prerequisites
-Make sure you have Node.js and MongoDB installed on your local machine.
+Ensure Node.js, MongoDB, and Redis are installed on your local environment.
 
 ### 1. Clone the repository
 ```bash
@@ -82,14 +86,21 @@ Create a `.env` file in the `server` directory and add the following keys (see `
 PORT=5000
 NODE_ENV=development
 MONGO_URI=your_mongodb_connection_string
+REDIS_URL=your_redis_connection_string
 JWT_SECRET=your_jwt_secret
 CLIENT_URL=http://localhost:3000
 GEMINI_API_KEY=your_google_gemini_api_key
 CLOUDINARY_URL=your_cloudinary_url
 ```
-Start the backend server:
+
+Start the primary backend server:
 ```bash
 npm run dev
+```
+
+Start the asynchronous worker process (in a new terminal):
+```bash
+npm run worker
 ```
 
 ### 3. Frontend Setup
@@ -98,10 +109,10 @@ cd ../client
 npm install
 npm run dev
 ```
-Open `http://localhost:3000` in your browser.
+Navigate to `http://localhost:3000` in your browser.
 
 ---
 
 <div align="center">
-  <p>Built with ❤️ by Yash Ghotekar</p>
+  <p>Engineered by Yash Ghotekar</p>
 </div>
