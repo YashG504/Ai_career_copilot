@@ -17,7 +17,6 @@
 export const AI_JOB_TYPES = {
   RESUME_ANALYSIS: 'RESUME_ANALYSIS',
   RESUME_VISION_ANALYSIS: 'RESUME_VISION_ANALYSIS',
-  RESUME_COMPARISON: 'RESUME_COMPARISON',
   JOB_MATCH: 'JOB_MATCH',
   SKILL_GAP: 'SKILL_GAP',
   PORTFOLIO_ANALYSIS: 'PORTFOLIO_ANALYSIS',
@@ -56,16 +55,6 @@ export interface ResumeVisionAnalysisPayload {
   resumeId: string;
   filePath: string;
   fileType: string;
-}
-
-export interface ResumeComparisonPayload {
-  type: typeof AI_JOB_TYPES.RESUME_COMPARISON;
-  userId: string;
-  aiJobId: string;
-  resumeId1: string;
-  resumeId2: string;
-  resumeText1: string;
-  resumeText2: string;
 }
 
 export interface JobMatchPayload {
@@ -127,7 +116,6 @@ export interface CvImprovementPayload {
 export type AIJobPayload =
   | ResumeAnalysisPayload
   | ResumeVisionAnalysisPayload
-  | ResumeComparisonPayload
   | JobMatchPayload
   | SkillGapPayload
   | PortfolioAnalysisPayload

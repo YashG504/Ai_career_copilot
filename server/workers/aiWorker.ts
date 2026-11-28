@@ -24,7 +24,6 @@ import {
   AI_JOB_STATUSES,
   ResumeAnalysisPayload,
   ResumeVisionAnalysisPayload,
-  ResumeComparisonPayload,
   JobMatchPayload,
   SkillGapPayload,
   PortfolioAnalysisPayload,
@@ -40,10 +39,10 @@ import SkillGap from '../models/SkillGap';
 import PortfolioAnalysis from '../models/PortfolioAnalysis';
 import CoverLetter from '../models/CoverLetter';
 import LearningPath from '../models/LearningPath';
+import { readResumeBuffer } from '../utils/resumeHelper';
 import {
   analyzeResumeWithAI,
   analyzeResumeWithAIVision,
-  compareResumesWithAI,
   matchJobWithResumeAI,
   analyzeSkillGapAI,
   analyzePortfolioAI,
@@ -70,11 +69,6 @@ mongoose
     process.exit(1);
   });
 
-// ─── Helper: fetch for Cloudinary files ─────────────────────────────────────────
-
-const fetchFn = (globalThis as unknown as Record<string, unknown>).fetch as typeof fetch
-  || require('node-fetch');
-
 // ─── Job Processor ──────────────────────────────────────────────────────────────
 
 async function processAIJob(job: Job<AIJobPayload>): Promise<void> {
@@ -96,9 +90,6 @@ async function processAIJob(job: Job<AIJobPayload>): Promise<void> {
         break;
       case AI_JOB_TYPES.RESUME_VISION_ANALYSIS:
         await handleResumeVisionAnalysis(job.data as ResumeVisionAnalysisPayload, job);
-        break;
-      case AI_JOB_TYPES.RESUME_COMPARISON:
-        await handleResumeComparison(job.data as ResumeComparisonPayload, job);
         break;
       case AI_JOB_TYPES.JOB_MATCH:
         await handleJobMatch(job.data as JobMatchPayload, job);
@@ -190,6 +181,20 @@ function sanitizeErrorMessage(error: Error): string {
 
 // ─── Individual Job Handlers ────────────────────────────────────────────────────
 
+async function markJobCompleted(
+  aiJobId: string,
+  result: unknown,
+  entity?: { id: unknown; type: string }
+): Promise<void> {
+  await AIJob.findByIdAndUpdate(aiJobId, {
+    status: AI_JOB_STATUSES.COMPLETED,
+    progress: 100,
+    result: result as Record<string, unknown>,
+    ...(entity && { entityId: entity.id, entityType: entity.type }),
+    completedAt: new Date(),
+  });
+}
+
 async function handleResumeAnalysis(data: ResumeAnalysisPayload, job: Job): Promise<void> {
   const analysis = await analyzeResumeWithAI(data.resumeText);
   await job.updateProgress(40);
@@ -199,47 +204,22 @@ async function handleResumeAnalysis(data: ResumeAnalysisPayload, job: Job): Prom
 
   if (!analysis) throw new Error('AI analysis returned null');
 
-  // Persist result on the resume document
   await Resume.findByIdAndUpdate(data.resumeId, {
     analysis,
     structuredData,
     isAnalyzed: true,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: analysis as unknown as Record<string, unknown>,
-    entityId: data.resumeId,
-    entityType: 'Resume',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, analysis, { id: data.resumeId, type: 'Resume' });
 }
 
 async function handleResumeVisionAnalysis(data: ResumeVisionAnalysisPayload, job: Job): Promise<void> {
-  // Download the file from Cloudinary or read locally
-  let fileBuffer: Buffer;
-  if (data.filePath.startsWith('http')) {
-    const res = await fetchFn(data.filePath);
-    const arrayBuffer = await res.arrayBuffer();
-    fileBuffer = Buffer.from(arrayBuffer);
-  } else {
-    const fs = require('fs');
-    const path = require('path');
-    const safeName = path.basename(data.filePath);
-    const localPath = path.join(__dirname, '..', 'uploads', safeName);
-    fileBuffer = await fs.promises.readFile(localPath);
-  }
-
+  const fileBuffer = await readResumeBuffer(data.filePath);
   await job.updateProgress(40);
 
   const analysis = await analyzeResumeWithAIVision(fileBuffer, data.fileType);
   await job.updateProgress(60);
-  
-  // We need text to structure it, if possible. Vision analysis parses text?
-  // Let's assume the text is extracted during the vision process, but we don't have it directly.
-  // We can skip structuredData for vision for now, or assume data.resumeText is empty.
-  
+
   if (!analysis) throw new Error('AI vision analysis returned null');
 
   await Resume.findByIdAndUpdate(data.resumeId, {
@@ -247,35 +227,13 @@ async function handleResumeVisionAnalysis(data: ResumeVisionAnalysisPayload, job
     isAnalyzed: true,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: analysis as unknown as Record<string, unknown>,
-    entityId: data.resumeId,
-    entityType: 'Resume',
-    completedAt: new Date(),
-  });
-}
-
-async function handleResumeComparison(data: ResumeComparisonPayload, job: Job): Promise<void> {
-  const comparison = await compareResumesWithAI(data.resumeText1, data.resumeText2);
-  await job.updateProgress(80);
-
-  if (!comparison) throw new Error('AI comparison returned null');
-
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: comparison as unknown as Record<string, unknown>,
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, analysis, { id: data.resumeId, type: 'Resume' });
 }
 
 async function handleJobMatch(data: JobMatchPayload, job: Job): Promise<void> {
   const analysis = await matchJobWithResumeAI(data.resumeText, data.jobDescription);
   await job.updateProgress(80);
 
-  // Create the domain entity
   const jobMatch = await JobMatch.create({
     user: data.userId,
     resume: data.resumeId,
@@ -286,14 +244,7 @@ async function handleJobMatch(data: JobMatchPayload, job: Job): Promise<void> {
     analysis,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: analysis as unknown as Record<string, unknown>,
-    entityId: jobMatch._id,
-    entityType: 'JobMatch',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, analysis, { id: jobMatch._id, type: 'JobMatch' });
 }
 
 async function handleSkillGap(data: SkillGapPayload, job: Job): Promise<void> {
@@ -308,14 +259,7 @@ async function handleSkillGap(data: SkillGapPayload, job: Job): Promise<void> {
     analysis,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: analysis as unknown as Record<string, unknown>,
-    entityId: skillGap._id,
-    entityType: 'SkillGap',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, analysis, { id: skillGap._id, type: 'SkillGap' });
 }
 
 async function handlePortfolioAnalysis(data: PortfolioAnalysisPayload, job: Job): Promise<void> {
@@ -328,14 +272,7 @@ async function handlePortfolioAnalysis(data: PortfolioAnalysisPayload, job: Job)
     analysis,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: analysis as unknown as Record<string, unknown>,
-    entityId: portfolio._id,
-    entityType: 'PortfolioAnalysis',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, analysis, { id: portfolio._id, type: 'PortfolioAnalysis' });
 }
 
 async function handleCoverLetter(data: CoverLetterPayload, job: Job): Promise<void> {
@@ -354,14 +291,7 @@ async function handleCoverLetter(data: CoverLetterPayload, job: Job): Promise<vo
     content,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: { content },
-    entityId: coverLetter._id,
-    entityType: 'CoverLetter',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, { content }, { id: coverLetter._id, type: 'CoverLetter' });
 }
 
 async function handleLearningPath(data: LearningPathPayload, job: Job): Promise<void> {
@@ -388,44 +318,34 @@ async function handleLearningPath(data: LearningPathPayload, job: Job): Promise<
     days,
   });
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: { pathId: (learningPath as unknown as { _id: string })._id },
-    entityId: (learningPath as unknown as { _id: string })._id,
-    entityType: 'LearningPath',
-    completedAt: new Date(),
-  });
+  const pathId = (learningPath as unknown as { _id: string })._id;
+  await markJobCompleted(data.aiJobId, { pathId }, { id: pathId, type: 'LearningPath' });
 }
 
 async function handleCvImprovement(data: CvImprovementPayload, job: Job): Promise<void> {
   const resume = await Resume.findById(data.resumeId);
   if (!resume) throw new Error('Resume not found');
-  
+
   await job.updateProgress(10);
-  
-  // 1. Ensure we have structured resume data
+
   let resumeData = resume.structuredData;
   if (!resumeData && resume.extractedText) {
     resumeData = await extractResumeStructureAI(resume.extractedText);
     resume.structuredData = resumeData;
     await resume.save();
   }
-  
+
   if (!resumeData) {
     throw new Error('Could not structure resume data. Please ensure the resume contains parseable text.');
   }
   await job.updateProgress(40);
 
-  // 2. Analyze JD
   const jdData = await analyzeJobDescriptionAI(data.jobDescription);
   await job.updateProgress(60);
 
-  // 3. Generate CV Improvements
   const improvement = await improveCVForJDAI(resumeData, jdData);
   await job.updateProgress(90);
 
-  // 4. Create new Version
   const nextVersionNumber = (resume.version || 1) + 1;
   const resumeVersion = await ResumeVersion.create({
     user: data.userId,
@@ -438,21 +358,13 @@ async function handleCvImprovement(data: CvImprovementPayload, job: Job): Promis
       experienceChanges: improvement.experienceChanges,
       suggestedSkills: improvement.suggestedSkills,
       warnings: improvement.warnings,
-    }
+    },
   });
 
-  // Increment original resume version counter to track total versions
   resume.version = nextVersionNumber;
   await resume.save();
 
-  await AIJob.findByIdAndUpdate(data.aiJobId, {
-    status: AI_JOB_STATUSES.COMPLETED,
-    progress: 100,
-    result: improvement as unknown as Record<string, unknown>,
-    entityId: resumeVersion._id,
-    entityType: 'ResumeVersion',
-    completedAt: new Date(),
-  });
+  await markJobCompleted(data.aiJobId, improvement, { id: resumeVersion._id, type: 'ResumeVersion' });
 }
 
 // ─── Worker Setup ───────────────────────────────────────────────────────────────

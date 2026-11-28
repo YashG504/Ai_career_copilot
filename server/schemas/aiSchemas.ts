@@ -14,17 +14,6 @@ export const jdAnalysisZodSchema = z.object({
   keywords: z.array(z.string()),
 });
 
-export const resumeJdMatchZodSchema = z.object({
-  optimizationScore: z.number().min(0).max(100),
-  matchedSkills: z.array(z.string()),
-  partiallyMatchedSkills: z.array(z.string()),
-  missingSkills: z.array(z.string()),
-  relevantExperience: z.array(z.string()),
-  keywordCoverage: z.number().min(0).max(100),
-  educationMatch: z.string(),
-  recommendations: z.array(z.string()),
-});
-
 export const cvImprovementZodSchema = z.object({
   updatedSummary: z.string(),
   summaryReason: z.string(),
@@ -140,21 +129,6 @@ export const GeminiJdAnalysisSchema: ResponseSchema = {
     keywords: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
   },
   required: ['roleTitle', 'requiredSkills', 'preferredSkills', 'technologies', 'responsibilities', 'educationRequirements', 'experienceRequirements', 'keywords'],
-};
-
-export const GeminiResumeJdMatchSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
-  properties: {
-    optimizationScore: { type: SchemaType.INTEGER, description: 'Optimization/match score from 0 to 100' },
-    matchedSkills: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    partiallyMatchedSkills: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    missingSkills: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    relevantExperience: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    keywordCoverage: { type: SchemaType.INTEGER, description: 'Percentage from 0 to 100' },
-    educationMatch: { type: SchemaType.STRING },
-    recommendations: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-  },
-  required: ['optimizationScore', 'matchedSkills', 'partiallyMatchedSkills', 'missingSkills', 'relevantExperience', 'keywordCoverage', 'educationMatch', 'recommendations'],
 };
 
 export const GeminiCvImprovementSchema: ResponseSchema = {

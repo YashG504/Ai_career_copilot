@@ -1,8 +1,11 @@
 import { Request, Response } from 'express';
 import { AppError } from '../utils/AppError';
+import { resolveUserResume } from '../utils/resumeHelper';
+import { fetchGitHubPortfolioRepos } from '../services/githubService';
 import AIJob from '../models/AIJob';
 import Resume from '../models/Resume';
 import { enqueueAIJob } from '../services/aiJobService';
+import { addSSEClient } from '../services/sseService';
 import { AI_JOB_TYPES, AI_JOB_STATUSES } from '../types/aiJob';
 
 // ─── Unified AI Job Submission Endpoints ────────────────────────────────────────
@@ -54,35 +57,14 @@ export const submitResumeAnalysis = async (req: Request, res: Response): Promise
 // @access  Private
 export const submitJobMatch = async (req: Request, res: Response): Promise<void> => {
   const { jobDescription, jobTitle, company, resumeId } = req.body;
-
-  if (!jobDescription || jobDescription.trim().length < 50) {
-    throw new AppError('Please provide a job description (at least 50 characters)', 400);
-  }
-
-  let resumeText = '';
-  let selectedResumeId = resumeId;
-
-  if (resumeId) {
-    const resume = await Resume.findOne({ _id: resumeId, user: req.user?._id });
-    if (!resume) throw new AppError('Resume not found', 404);
-    resumeText = resume.extractedText;
-  } else {
-    const latestResume = await Resume.findOne({ user: req.user?._id }).sort({ createdAt: -1 });
-    if (!latestResume) throw new AppError('No resume found. Please upload a resume first.', 400);
-    resumeText = latestResume.extractedText;
-    selectedResumeId = latestResume._id.toString();
-  }
-
-  if (!resumeText || resumeText.length < 50) {
-    throw new AppError('Resume text could not be extracted. Please upload a valid PDF resume.', 400);
-  }
+  const resume = await resolveUserResume(req.user?._id, resumeId, { requireText: true });
 
   const { aiJob, isExisting } = await enqueueAIJob({
     userId: req.user!._id.toString(),
     type: AI_JOB_TYPES.JOB_MATCH,
     payload: {
-      resumeId: selectedResumeId,
-      resumeText,
+      resumeId: resume._id.toString(),
+      resumeText: resume.extractedText,
       jobDescription,
       jobTitle: jobTitle || '',
       company: company || '',
@@ -104,31 +86,16 @@ export const submitJobMatch = async (req: Request, res: Response): Promise<void>
 // @access  Private
 export const submitSkillGap = async (req: Request, res: Response): Promise<void> => {
   const { jobDescription, jobTitle, resumeId } = req.body;
-
-  if (!jobDescription || jobDescription.trim().length < 50) {
-    throw new AppError('Job description must be at least 50 characters', 400);
-  }
-
-  let resumeText = '';
-  let selectedResumeId = resumeId;
-
-  if (resumeId) {
-    const resume = await Resume.findOne({ _id: resumeId, user: req.user?._id });
-    if (!resume) throw new AppError('Resume not found', 404);
-    resumeText = resume.extractedText;
-  } else {
-    const latest = await Resume.findOne({ user: req.user?._id }).sort({ createdAt: -1 });
-    if (!latest) throw new AppError('No resume found. Upload one first.', 400);
-    resumeText = latest.extractedText;
-    selectedResumeId = latest._id.toString();
-  }
+  const resume = await resolveUserResume(req.user?._id, resumeId, {
+    missingResumeMessage: 'No resume found. Upload one first.',
+  });
 
   const { aiJob, isExisting } = await enqueueAIJob({
     userId: req.user!._id.toString(),
     type: AI_JOB_TYPES.SKILL_GAP,
     payload: {
-      resumeId: selectedResumeId,
-      resumeText,
+      resumeId: resume._id.toString(),
+      resumeText: resume.extractedText,
       jobDescription,
       jobTitle: jobTitle || '',
     },
@@ -145,36 +112,7 @@ export const submitSkillGap = async (req: Request, res: Response): Promise<void>
 // @access  Private
 export const submitPortfolioAnalysis = async (req: Request, res: Response): Promise<void> => {
   const { githubUsername } = req.body;
-
-  if (!githubUsername) {
-    throw new AppError('GitHub username is required', 400);
-  }
-
-  // Fetch GitHub data here (lightweight, ~1s) so the worker doesn't need HTTP access
-  const fetchFn = (globalThis as unknown as Record<string, unknown>).fetch as typeof fetch
-    || require('node-fetch');
-  const githubRes = await fetchFn(`https://api.github.com/users/${githubUsername}/repos?sort=updated&per_page=10`, {
-    headers: {
-      'Accept': 'application/vnd.github.v3+json',
-      'User-Agent': 'AI-Career-Copilot',
-    },
-  });
-
-  if (!githubRes.ok) {
-    throw new AppError('Failed to fetch GitHub profile or user not found', 400);
-  }
-
-  const repos = await githubRes.json() as Array<Record<string, unknown>>;
-  const repoData = repos.map((repo) => ({
-    name: repo.name,
-    description: repo.description || 'No description',
-    language: repo.language || 'Unknown',
-    stars: repo.stargazers_count,
-    forks: repo.forks_count,
-    hasPages: repo.has_pages,
-    topics: repo.topics || [],
-    updatedAt: repo.updated_at,
-  }));
+  const repoData = await fetchGitHubPortfolioRepos(githubUsername);
 
   const { aiJob, isExisting } = await enqueueAIJob({
     userId: req.user!._id.toString(),
@@ -194,10 +132,6 @@ export const submitPortfolioAnalysis = async (req: Request, res: Response): Prom
 // @access  Private
 export const submitCoverLetter = async (req: Request, res: Response): Promise<void> => {
   const { resumeId, jobDescription, companyName, jobTitle } = req.body;
-
-  if (!resumeId || !jobDescription || !companyName || !jobTitle) {
-    throw new AppError('All fields are required (resumeId, jobDescription, companyName, jobTitle)', 400);
-  }
 
   const resume = await Resume.findOne({ _id: resumeId, user: req.user?._id });
   if (!resume) throw new AppError('Resume not found', 404);
@@ -224,10 +158,6 @@ export const submitCoverLetter = async (req: Request, res: Response): Promise<vo
 // @access  Private
 export const submitLearningPath = async (req: Request, res: Response): Promise<void> => {
   const { goal, currentLevel, durationDays } = req.body;
-
-  if (!goal) {
-    throw new AppError('Please provide a learning goal', 400);
-  }
 
   const { aiJob, isExisting } = await enqueueAIJob({
     userId: req.user!._id.toString(),
@@ -277,8 +207,6 @@ export const submitCvImprovement = async (req: Request, res: Response): Promise<
     data: { jobId: aiJob._id, status: aiJob.status, type: aiJob.type },
   });
 };
-
-import { addSSEClient } from '../services/sseService';
 
 // ─── Job Status Endpoint ────────────────────────────────────────────────────────
 

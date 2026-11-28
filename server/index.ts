@@ -7,6 +7,7 @@ import path from 'path';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { AppError } from './utils/AppError';
+import { protect } from './middlewares/auth';
 
 // Route imports
 import authRoutes from './routes/authRoutes';
@@ -111,8 +112,8 @@ app.use('/api/admin', generalLimiter, adminRoutes);
 // Async AI job routes (new — Phase 2)
 app.use('/api/ai', aiLimiter, aiRoutes);
 
-// Serve uploaded files
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Serve uploaded files (auth-protected — resumes contain sensitive data)
+app.use('/uploads', protect, express.static(path.join(__dirname, 'uploads')));
 
 // Health check
 app.get('/', (req: Request, res: Response) => {
