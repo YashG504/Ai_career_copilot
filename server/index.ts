@@ -25,6 +25,7 @@ import notificationRoutes from './routes/notificationRoutes';
 import adminRoutes from './routes/adminRoutes';
 import aiRoutes from './routes/aiRoutes';
 import { initSSE } from './services/sseService';
+import { setupSwagger } from './swagger/swagger';
 
 dotenv.config();
 
@@ -45,6 +46,10 @@ app.use(cors({
 // Body parsers
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
+
+// ─── Swagger Documentation ─────────────────────────────────────────────────────
+
+setupSwagger(app, '/api-docs');
 
 // ─── Rate Limiting ──────────────────────────────────────────────────────────────
 
