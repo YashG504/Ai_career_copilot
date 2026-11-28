@@ -10,13 +10,3 @@ export const getFromCache = <T>(key: string): T | undefined => {
 export const setInCache = <T>(key: string, value: T, ttlSeconds: number = 300): boolean => {
   return myCache.set(key, value, ttlSeconds);
 };
-
-export const delFromCache = (key: string): number => {
-  return myCache.del(key);
-};
-
-export const clearCache = (): void => {
-  myCache.flushAll();
-};
-
-export default myCache;

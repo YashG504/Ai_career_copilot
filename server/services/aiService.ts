@@ -1,13 +1,13 @@
+import { ResponseSchema } from '@google/generative-ai';
+import { z } from 'zod';
 import { IResumeAnalysis } from '../models/Resume';
 import { callGemini, parseGeminiJSON, isDev, getGeminiModel } from './geminiClient';
 import {
   GeminiStructuredResumeSchema,
   GeminiJdAnalysisSchema,
-  GeminiResumeJdMatchSchema,
   GeminiCvImprovementSchema,
   structuredResumeZodSchema,
   jdAnalysisZodSchema,
-  resumeJdMatchZodSchema,
   cvImprovementZodSchema
 } from '../schemas/aiSchemas';
 
@@ -693,14 +693,30 @@ Return ONLY the raw text of the cover letter. No JSON, no markdown, no code fenc
 
 // ─── Phase 3: Career Intelligence Engine ──────────────────────────────────────
 
-export async function extractResumeStructureAI(resumeText: string) {
-  const prompt = `Extract the structured information from the following resume text.\n\nRESUME TEXT:\n${resumeText}`;
+async function runStructuredAI<T>(
+  prompt: string,
+  responseSchema: ResponseSchema,
+  zodSchema: z.ZodType<T>,
+  mockFallback: () => T,
+  label: string
+): Promise<T> {
   return withAIFallback(
     async () => {
-      const responseText = await callGemini(prompt, 2, GeminiStructuredResumeSchema);
+      const responseText = await callGemini(prompt, 2, responseSchema);
       const parsed = parseGeminiJSON(responseText);
-      return structuredResumeZodSchema.parse(parsed);
+      return zodSchema.parse(parsed);
     },
+    mockFallback,
+    label
+  );
+}
+
+export async function extractResumeStructureAI(resumeText: string) {
+  const prompt = `Extract the structured information from the following resume text.\n\nRESUME TEXT:\n${resumeText}`;
+  return runStructuredAI(
+    prompt,
+    GeminiStructuredResumeSchema,
+    structuredResumeZodSchema,
     () => ({ summary: 'Mock Summary', experience: [], education: [], skills: [], projects: [], certifications: [] }),
     'resume structure extraction'
   );
@@ -708,27 +724,12 @@ export async function extractResumeStructureAI(resumeText: string) {
 
 export async function analyzeJobDescriptionAI(jdText: string) {
   const prompt = `Extract the requirements, skills, and key information from this job description.\n\nJOB DESCRIPTION:\n${jdText}`;
-  return withAIFallback(
-    async () => {
-      const responseText = await callGemini(prompt, 2, GeminiJdAnalysisSchema);
-      const parsed = parseGeminiJSON(responseText);
-      return jdAnalysisZodSchema.parse(parsed);
-    },
+  return runStructuredAI(
+    prompt,
+    GeminiJdAnalysisSchema,
+    jdAnalysisZodSchema,
     () => ({ roleTitle: 'Mock Role', requiredSkills: [], preferredSkills: [], technologies: [], responsibilities: [], educationRequirements: '', experienceRequirements: '', keywords: [] }),
     'JD analysis'
-  );
-}
-
-export async function matchResumeWithJDAI(resumeData: any, jdData: any) {
-  const prompt = `Compare the structured resume against the job description analysis. Provide an optimization score and detailed match analysis.\n\nRESUME DATA:\n${JSON.stringify(resumeData)}\n\nJOB DESCRIPTION DATA:\n${JSON.stringify(jdData)}`;
-  return withAIFallback(
-    async () => {
-      const responseText = await callGemini(prompt, 2, GeminiResumeJdMatchSchema);
-      const parsed = parseGeminiJSON(responseText);
-      return resumeJdMatchZodSchema.parse(parsed);
-    },
-    () => ({ optimizationScore: 50, matchedSkills: [], partiallyMatchedSkills: [], missingSkills: [], relevantExperience: [], keywordCoverage: 50, educationMatch: 'Match', recommendations: [] }),
-    'Resume/JD Matching'
   );
 }
 
@@ -744,13 +745,11 @@ ${JSON.stringify(resumeData)}
 
 JOB DESCRIPTION DATA:
 ${JSON.stringify(jdData)}`;
-  
-  return withAIFallback(
-    async () => {
-      const responseText = await callGemini(prompt, 2, GeminiCvImprovementSchema);
-      const parsed = parseGeminiJSON(responseText);
-      return cvImprovementZodSchema.parse(parsed);
-    },
+
+  return runStructuredAI(
+    prompt,
+    GeminiCvImprovementSchema,
+    cvImprovementZodSchema,
     () => ({ updatedSummary: 'Mock summary', summaryReason: 'Mock reason', experienceChanges: [], suggestedSkills: [], warnings: [] }),
     'CV Improvement'
   );
